@@ -110,7 +110,6 @@ def _entry(parent: tk.Misc, *, show: str = "") -> tk.Entry:
         font=theme.FONT_MD,
         show=show,
     )
-    entry.configure(ipady=6)
     return entry
 
 
@@ -133,7 +132,7 @@ class _PinDialog(Modal):
         _heading(self.content, title, message)
         _field_label(self.content, "PIN")
         self.pin = _entry(self.content, show="•")
-        self.pin.pack(fill="x")
+        self.pin.pack(fill="x", ipady=6)
         self.error = tk.Label(
             self.content, text="", bg=theme.BG, fg=theme.DANGER, font=theme.FONT_SM, anchor="w"
         )
@@ -178,10 +177,10 @@ class _NewPinDialog(Modal):
         _heading(self.content, title, message)
         _field_label(self.content, "New PIN")
         self.new_pin = _entry(self.content, show="•")
-        self.new_pin.pack(fill="x")
+        self.new_pin.pack(fill="x", ipady=6)
         _field_label(self.content, "Confirm new PIN")
         self.confirm_pin = _entry(self.content, show="•")
-        self.confirm_pin.pack(fill="x")
+        self.confirm_pin.pack(fill="x", ipady=6)
         self.hint = tk.Label(
             self.content,
             text=f"{min_len}-{max_len} characters.",
@@ -242,13 +241,13 @@ class _ChangePinDialog(Modal):
         )
         _field_label(self.content, "Current PIN")
         self.current = _entry(self.content, show="•")
-        self.current.pack(fill="x")
+        self.current.pack(fill="x", ipady=6)
         _field_label(self.content, "New PIN")
         self.new_pin = _entry(self.content, show="•")
-        self.new_pin.pack(fill="x")
+        self.new_pin.pack(fill="x", ipady=6)
         _field_label(self.content, "Confirm new PIN")
         self.confirm_pin = _entry(self.content, show="•")
-        self.confirm_pin.pack(fill="x")
+        self.confirm_pin.pack(fill="x", ipady=6)
         self.error = tk.Label(
             self.content, text="", bg=theme.BG, fg=theme.DANGER, font=theme.FONT_SM, anchor="w"
         )
@@ -300,7 +299,7 @@ class _MinLengthDialog(Modal):
         self.value = tk.StringVar(value=str(current))
         entry = _entry(row)
         entry.configure(textvariable=self.value, width=8, justify="center")
-        entry.pack(side="left")
+        entry.pack(side="left", ipady=6)
         tk.Label(
             row, text="characters", bg=theme.BG, fg=theme.MUTED, font=theme.FONT_SM
         ).pack(side="left", padx=(8, 0))
@@ -390,7 +389,7 @@ class _PolicyDialog(Modal):
         _field_label(self.content, "Policy URL (optional)")
         self.url = _entry(self.content)
         self.url.insert(0, url)
-        self.url.pack(fill="x")
+        self.url.pack(fill="x", ipady=6)
         self.add_button("Save policy", self._submit, kind="primary")
         self.add_button("Cancel", self.cancel)
 
@@ -424,7 +423,7 @@ class _ConfirmDialog(Modal):
         if require_text:
             _field_label(self.content, f'Type "{require_text}" to confirm')
             self.entry = _entry(self.content)
-            self.entry.pack(fill="x")
+            self.entry.pack(fill="x", ipady=6)
         self.error = tk.Label(
             self.content, text="", bg=theme.BG, fg=theme.DANGER, font=theme.FONT_SM, anchor="w"
         )
