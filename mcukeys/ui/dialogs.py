@@ -98,14 +98,14 @@ def _heading(parent: tk.Misc, title: str, message: str) -> None:
 def _entry(parent: tk.Misc, *, show: str = "") -> tk.Entry:
     entry = tk.Entry(
         parent,
-        bg=theme.PANEL,
+        bg=theme.FIELD,
         fg=theme.TEXT,
         insertbackground=theme.TEXT,
-        disabledbackground=theme.CARD,
+        disabledbackground=theme.SURFACE,
         relief="flat",
         bd=0,
         highlightthickness=1,
-        highlightbackground=theme.BORDER,
+        highlightbackground=theme.OUTLINE_VARIANT,
         highlightcolor=theme.ACCENT,
         font=theme.FONT_MD,
         show=show,
@@ -304,19 +304,12 @@ class _MinLengthDialog(Modal):
             row, text="characters", bg=theme.BG, fg=theme.MUTED, font=theme.FONT_SM
         ).pack(side="left", padx=(8, 0))
         self.force = tk.BooleanVar(value=False)
-        check = tk.Checkbutton(
+        widgets.Checkbox(
             self.content,
-            text="Require a PIN change before the next use",
-            variable=self.force,
+            "Require a PIN change before the next use",
+            self.force,
             bg=theme.BG,
-            fg=theme.TEXT,
-            activebackground=theme.BG,
-            activeforeground=theme.TEXT,
-            selectcolor=theme.PANEL,
-            font=theme.FONT_SM,
-            anchor="w",
-        )
-        check.pack(fill="x", pady=(12, 0))
+        ).pack(fill="x", pady=(12, 0))
         self.error = tk.Label(
             self.content, text="", bg=theme.BG, fg=theme.DANGER, font=theme.FONT_SM, anchor="w"
         )
@@ -374,18 +367,7 @@ class _PolicyDialog(Modal):
         box = tk.Frame(self.content, bg=theme.BG)
         box.pack(fill="x", pady=(12, 0))
         for label, var in self.vars.items():
-            tk.Checkbutton(
-                box,
-                text=label,
-                variable=var,
-                bg=theme.BG,
-                fg=theme.TEXT,
-                activebackground=theme.BG,
-                activeforeground=theme.TEXT,
-                selectcolor=theme.PANEL,
-                font=theme.FONT_SM,
-                anchor="w",
-            ).pack(fill="x", pady=1)
+            widgets.Checkbox(box, label, var, bg=theme.BG).pack(fill="x", pady=1)
         _field_label(self.content, "Policy URL (optional)")
         self.url = _entry(self.content)
         self.url.insert(0, url)

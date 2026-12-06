@@ -9,13 +9,6 @@ from .. import theme, widgets
 from .base import Page
 
 LEVELS = ["All", "debug", "info", "warning", "error", "tx"]
-LEVEL_COLORS = {
-    "debug": theme.SUBTLE,
-    "info": theme.TEXT,
-    "warning": theme.WARNING,
-    "error": theme.DANGER,
-    "tx": theme.ACCENT,
-}
 
 
 class LogsPage(Page):
@@ -27,6 +20,13 @@ class LogsPage(Page):
         self._last_seq = 0
         self._timer = None
         self._filter = tk.StringVar(value="All")
+        self._level_colors = {
+            "debug": theme.SUBTLE,
+            "info": theme.TEXT,
+            "warning": theme.WARNING,
+            "error": theme.DANGER,
+            "tx": theme.ACCENT,
+        }
 
         toolbar = tk.Frame(self.container, bg=theme.BG)
         toolbar.pack(fill="x", pady=(0, 10))
@@ -87,7 +87,7 @@ class LogsPage(Page):
         self.tree.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
 
-        for level, color in LEVEL_COLORS.items():
+        for level, color in self._level_colors.items():
             self.tree.tag_configure(level, foreground=color)
         self._rebuild()
 
@@ -141,7 +141,7 @@ class LogsPage(Page):
         for entry in entries:
             if level_filter and entry.level != level_filter:
                 continue
-            tag = entry.level if entry.level in LEVEL_COLORS else "info"
+            tag = entry.level if entry.level in self._level_colors else "info"
             self.tree.insert(
                 "",
                 "end",

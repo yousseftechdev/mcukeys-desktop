@@ -13,9 +13,11 @@ from .core.errors import CtapError, DeviceNotFound, DevicePermissionError
 from .core.session import Session
 from .core.transport import describe_device, enumerate_fido_devices, is_elevated
 from .log import LogBus
+from .settings import Settings, load_settings, save_settings
 from .ui import dialogs, theme, widgets
 from .ui.pages import (
     AboutPage,
+    AppearancePage,
     ConfigurationPage,
     DevicePage,
     LogsPage,
@@ -32,6 +34,7 @@ NAV_ITEMS = [
     ("configuration", "Configuration"),
     ("security", "Security"),
     ("logs", "Logs"),
+    ("appearance", "Appearance"),
     ("about", "About"),
 ]
 
@@ -42,6 +45,7 @@ PAGE_CLASSES = {
     "configuration": ConfigurationPage,
     "security": SecurityPage,
     "logs": LogsPage,
+    "appearance": AppearancePage,
     "about": AboutPage,
 }
 
@@ -97,8 +101,9 @@ def _relaunch_elevated(argv: list[str]) -> bool:
 
 
 class MainWindow:
-    def __init__(self, root: tk.Tk) -> None:
+    def __init__(self, root: tk.Tk, settings: Settings | None = None) -> None:
         self.root = root
+        self.settings = (settings or theme.CURRENT).normalized()
         self.elevated = is_elevated()
         self.log = LogBus()
         self.session = Session()
@@ -106,10 +111,14 @@ class MainWindow:
         self.pages: dict[str, object] = {}
         self._current_key: str | None = None
         self._busy_depth = 0
+        self._busy_text = ""
         self._connecting = False
         self._reconnect_attempts = 0
-        self._nav_buttons: dict[str, tuple[tk.Frame, tk.Button]] = {}
+        self._nav_buttons: dict[str, widgets.NavItem] = {}
+        self._sidebar: tk.Frame | None = None
+        self._main: tk.Frame | None = None
         self._icon = None
+        self._pending_rebuild = False
 
         self._build_window()
         self._build_sidebar()
@@ -125,6 +134,9 @@ class MainWindow:
         self.root.geometry("1180x780")
         self.root.minsize(1000, 660)
         self.root.configure(bg=theme.BG)
+        self._refresh_icon()
+
+    def _refresh_icon(self) -> None:
         try:
             icon = tk.PhotoImage(width=32, height=32)
             icon.put(theme.ACCENT, to=(0, 0, 32, 32))
@@ -137,21 +149,20 @@ class MainWindow:
 
     # -- sidebar -----------------------------------------------------------
     def _build_sidebar(self) -> None:
-        sidebar = tk.Frame(self.root, bg=theme.SIDEBAR, width=232)
+        sidebar = tk.Frame(self.root, bg=theme.SIDEBAR, width=236)
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
+        self._sidebar = sidebar
 
         brand = tk.Frame(sidebar, bg=theme.SIDEBAR)
         brand.pack(fill="x", padx=20, pady=(22, 18))
         canvas = tk.Canvas(
-            brand, width=32, height=32, bg=theme.SIDEBAR, highlightthickness=0, bd=0
+            brand, width=34, height=34, bg=theme.SIDEBAR, highlightthickness=0, bd=0
         )
         canvas.pack(side="left")
-        canvas.create_oval(1, 1, 31, 31, fill=theme.ACCENT, outline="")
-        canvas.create_oval(9, 9, 23, 23, fill=theme.SIDEBAR, outline="")
-        canvas.create_oval(13, 13, 19, 19, fill=theme.ACCENT, outline="")
+        widgets.brand_mark(canvas, 34, theme.SIDEBAR)
         text = tk.Frame(brand, bg=theme.SIDEBAR)
-        text.pack(side="left", padx=(10, 0))
+        text.pack(side="left", padx=(11, 0))
         tk.Label(
             text,
             text="MCUKeys",
@@ -169,19 +180,18 @@ class MainWindow:
             anchor="w",
         ).pack(fill="x")
 
-        card = tk.Frame(
+        card = widgets.Card(
             sidebar,
             bg=theme.CARD,
-            highlightthickness=1,
-            highlightbackground=theme.BORDER,
+            canvas_bg=theme.SIDEBAR,
+            padding=12,
         )
-        card.pack(fill="x", padx=14, pady=(0, 20))
-        inner = tk.Frame(card, bg=theme.CARD)
-        inner.pack(fill="x", padx=12, pady=10)
+        card.pack(fill="x", padx=14, pady=(0, 18))
+        inner = card.body
         self.device_dot = widgets.dot(inner, theme.SUBTLE, bg=theme.CARD)
         self.device_dot.pack(side="left", anchor="n", pady=(4, 0))
         info = tk.Frame(inner, bg=theme.CARD)
-        info.pack(side="left", fill="x", expand=True, padx=(8, 0))
+        info.pack(side="left", fill="x", expand=True, padx=(9, 0))
         self.device_name = tk.Label(
             info,
             text="No device",
@@ -190,7 +200,7 @@ class MainWindow:
             font=theme.FONT_SM_BOLD,
             anchor="w",
             justify="left",
-            wraplength=150,
+            wraplength=140,
         )
         self.device_name.pack(fill="x")
         self.device_state = tk.Label(
@@ -201,7 +211,7 @@ class MainWindow:
             font=theme.FONT_XS,
             anchor="w",
             justify="left",
-            wraplength=150,
+            wraplength=140,
         )
         self.device_state.pack(fill="x", pady=(2, 0))
 
@@ -212,15 +222,23 @@ class MainWindow:
             fg=theme.SUBTLE,
             font=theme.FONT_XS_BOLD,
             anchor="w",
-        ).pack(fill="x", padx=22, pady=(0, 6))
+        ).pack(fill="x", padx=24, pady=(0, 6))
 
         nav = tk.Frame(sidebar, bg=theme.SIDEBAR)
         nav.pack(fill="x")
         for key, label in NAV_ITEMS:
-            self._make_nav_item(nav, key, label)
+            item = widgets.NavItem(
+                nav,
+                label,
+                key,
+                lambda key=key: self.show_page(key),
+                bg=theme.SIDEBAR,
+            )
+            item.pack(fill="x", padx=12, pady=1)
+            self._nav_buttons[key] = item
 
         bottom = tk.Frame(sidebar, bg=theme.SIDEBAR)
-        bottom.pack(side="bottom", fill="x", padx=14, pady=14)
+        bottom.pack(side="bottom", fill="x", padx=16, pady=14)
         self.admin_card = tk.Frame(bottom, bg=theme.SIDEBAR)
         self.admin_card.pack(fill="x", pady=(0, 8))
         self.admin_dot = widgets.dot(
@@ -244,10 +262,11 @@ class MainWindow:
                 bottom,
                 "Restart as administrator",
                 self._request_elevation,
-                kind="secondary",
+                kind="tonal",
                 padx=10,
                 pady=6,
                 font=theme.FONT_XS_BOLD,
+                bg=theme.SIDEBAR,
             ).pack(fill="x", pady=(0, 8))
         tk.Label(
             bottom,
@@ -258,47 +277,11 @@ class MainWindow:
             anchor="w",
         ).pack(fill="x")
 
-    def _make_nav_item(self, parent: tk.Misc, key: str, label: str) -> None:
-        row = tk.Frame(parent, bg=theme.SIDEBAR)
-        row.pack(fill="x", pady=1)
-        indicator = tk.Frame(row, bg=theme.SIDEBAR, width=3)
-        indicator.pack(side="left", fill="y")
-        button = tk.Button(
-            row,
-            text=label,
-            command=lambda: self.show_page(key),
-            bg=theme.SIDEBAR,
-            fg=theme.MUTED,
-            activebackground=theme.CARD,
-            activeforeground=theme.TEXT,
-            relief="flat",
-            bd=0,
-            highlightthickness=0,
-            takefocus=0,
-            cursor="hand2",
-            font=theme.FONT_SM_BOLD,
-            anchor="w",
-            padx=18,
-            pady=9,
-        )
-        button.pack(side="left", fill="x", expand=True)
-
-        def on_enter(_event: tk.Event) -> None:
-            if self._current_key != key:
-                button.configure(bg=theme.CARD_HOVER, fg=theme.TEXT)
-
-        def on_leave(_event: tk.Event) -> None:
-            if self._current_key != key:
-                button.configure(bg=theme.SIDEBAR, fg=theme.MUTED)
-
-        button.bind("<Enter>", on_enter)
-        button.bind("<Leave>", on_leave)
-        self._nav_buttons[key] = (indicator, button)
-
     # -- main area ---------------------------------------------------------
     def _build_main(self) -> None:
         main = tk.Frame(self.root, bg=theme.BG)
         main.pack(side="left", fill="both", expand=True)
+        self._main = main
 
         header = tk.Frame(main, bg=theme.BG, height=94)
         header.pack(fill="x")
@@ -313,7 +296,7 @@ class MainWindow:
             text="Device",
             bg=theme.BG,
             fg=theme.TEXT,
-            font=theme.FONT_XL,
+            font=theme.FONT_DISPLAY,
             anchor="w",
         )
         self.title_label.pack(fill="x")
@@ -336,8 +319,15 @@ class MainWindow:
         )
         self.action_button.pack(side="right")
         self.disconnect_button = widgets.button(
-            buttons, "Disconnect", self.disconnect, kind="ghost"
+            buttons, "Disconnect", self.disconnect, kind="text"
         )
+        widgets.IconButton(
+            buttons,
+            "brightness",
+            self._toggle_mode,
+            bg=theme.BG,
+            tooltip="Switch light or dark appearance",
+        ).pack(side="right", padx=(4, 10))
 
         self.busy_frame = tk.Frame(right, bg=theme.BG)
         self.spinner = widgets.Spinner(self.busy_frame, size=18, bg=theme.BG)
@@ -414,6 +404,67 @@ class MainWindow:
             page.build()
             self.pages[key] = page
 
+    # -- appearance --------------------------------------------------------
+    def set_appearance(self, settings: Settings) -> None:
+        """Regenerate the Material 3 scheme and rebuild the window around it."""
+        self.settings = theme.apply_settings(settings)
+        save_settings(self.settings)
+        theme.apply_theme(self.root)
+        try:
+            self.root.configure(bg=theme.BG)
+        except tk.TclError:
+            pass
+        self._refresh_icon()
+        if self._main is None:
+            return
+        if not self._pending_rebuild:
+            self._pending_rebuild = True
+            self.root.after_idle(self._rebuild_ui)
+
+    def _toggle_mode(self) -> None:
+        mode = "light" if theme.MODE == "dark" else "dark"
+        self.set_appearance(
+            Settings(
+                seed=self.settings.seed,
+                mode=mode,
+                contrast=self.settings.contrast,
+            )
+        )
+
+    def _rebuild_ui(self) -> None:
+        self._pending_rebuild = False
+        key = self._current_key or "device"
+        try:
+            status = self.status_label.cget("text")
+        except tk.TclError:
+            status = "Ready"
+        for page in self.pages.values():
+            try:
+                page.on_hide()
+            except Exception:
+                pass
+        self.pages.clear()
+        self._nav_buttons.clear()
+        for frame in (self._main, self._sidebar):
+            if frame is not None:
+                try:
+                    frame.destroy()
+                except tk.TclError:
+                    pass
+        self._main = None
+        self._sidebar = None
+        self._current_key = None
+        self._build_sidebar()
+        self._build_main()
+        self._build_pages()
+        self.show_page(key if key in self.pages else "device")
+        self._update_connection_ui()
+        self.status_label.configure(text=status)
+        if self._busy_depth:
+            self.busy_label.configure(text=self._busy_text)
+            self.spinner.start()
+            self.busy_frame.pack(side="right", padx=(0, 4))
+
     def show_page(self, key: str) -> None:
         page = self.pages.get(key)
         if page is None:
@@ -426,13 +477,8 @@ class MainWindow:
         self._current_key = key
         self.title_label.configure(text=page.title)
         self.subtitle_label.configure(text=page.subtitle)
-        for nav_key, (indicator, button) in self._nav_buttons.items():
-            if nav_key == key:
-                indicator.configure(bg=theme.ACCENT)
-                button.configure(bg=theme.CARD, fg=theme.TEXT)
-            else:
-                indicator.configure(bg=theme.SIDEBAR)
-                button.configure(bg=theme.SIDEBAR, fg=theme.MUTED)
+        for nav_key, item in self._nav_buttons.items():
+            item.set_active(nav_key == key)
         page.on_show()
 
     def invalidate_all(self) -> None:
@@ -465,6 +511,7 @@ class MainWindow:
 
     def begin_busy(self, text: str) -> None:
         self._busy_depth += 1
+        self._busy_text = text
         self.busy_label.configure(text=text)
         self.spinner.start()
         if not self.busy_frame.winfo_manager():
@@ -630,8 +677,7 @@ class MainWindow:
 
     @staticmethod
     def _paint_dot(canvas: tk.Canvas, color: str) -> None:
-        canvas.delete("all")
-        canvas.create_oval(0, 0, 9, 9, fill=color, outline=color)
+        widgets.paint_dot(canvas, color, 9, theme.CARD)
 
     # -- elevation ---------------------------------------------------------
     def _request_elevation(self) -> None:
@@ -669,8 +715,10 @@ def main(argv: list[str] | None = None) -> int:
         if _relaunch_elevated(argv):
             return 0
     root = tk.Tk()
+    settings = load_settings()
+    theme.apply_settings(settings)
     theme.apply_theme(root)
-    app = MainWindow(root)
+    app = MainWindow(root, settings)
     root.protocol("WM_DELETE_WINDOW", app.shutdown)
     try:
         root.mainloop()
