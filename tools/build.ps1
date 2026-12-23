@@ -12,7 +12,7 @@ $python = Join-Path $root ".venv\Scripts\python.exe"
 $pip = Join-Path $root ".venv\Scripts\pip.exe"
 
 & $python -m pip install --upgrade pip
-& $pip install --upgrade -e . pyinstaller
+& $pip install --upgrade -e ".[flash]" pyinstaller
 
 & $python -m PyInstaller --noconfirm --clean mcukeys.spec
 

@@ -43,8 +43,8 @@ You (Material 3) theming.
   interface is hidden from standard processes. The app detects this and offers
   to relaunch itself elevated.
 - Optional, only for flashing ESP32-S2/S3 keys: `esptool` and `pyserial`
-  (`pip install -e ".[flash]"`). RP2040/RP2350 UF2 flashing needs no extra
-  dependency.
+  (`pip install -e ".[flash]"`). They are included in the packaged executable.
+  RP2040/RP2350 UF2 flashing needs no extra dependency.
 
 ## Run from source
 
@@ -74,13 +74,13 @@ python -m mcukeys --no-elevate
 .\tools\build.ps1
 ```
 
-The script creates `.venv`, installs PyInstaller and `hidapi`, and produces
-`dist\MCUKeys.exe` (windowed, one file). The executable still needs to be started
-as administrator; the app handles the UAC prompt itself.
+The script creates `.venv`, installs the `[flash]` extra and PyInstaller, and
+produces `dist\MCUKeys.exe` (windowed, one file). The executable still needs to
+be started as administrator; the app handles the UAC prompt itself.
 
-The build intentionally excludes `esptool` and `pyserial` so they are not bundled
-into the executable. RP2040/RP2350 UF2 flashing works in the packaged app. To
-flash ESP32-S2/S3 keys, run from source with the `[flash]` extra installed.
+The packaged executable bundles `esptool`, `pyserial` and esptool's stub-flasher
+data, so both RP2040/RP2350 UF2 flashing and ESP32-S2/S3 serial flashing work
+without a separate Python installation.
 
 ## Firmware updates
 
@@ -182,7 +182,9 @@ All device I/O and firmware downloads/flashing run on one background thread so
 the Tk event loop stays responsive. The PIN is only kept in memory long enough
 to obtain a PIN token and is never written to disk. Firmware validation and
 downloads use only the Python standard library; `esptool` and `pyserial` are
-imported lazily and only for ESP32 flashing, with an install hint when missing.
+imported lazily and only for ESP32 flashing. They are bundled in the packaged
+executable and optional when running from source, with an install hint when
+missing.
 
 ### Protocol notes
 

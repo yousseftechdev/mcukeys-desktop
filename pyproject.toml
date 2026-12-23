@@ -15,8 +15,8 @@ dependencies = ["hidapi>=0.14"]
 
 [project.optional-dependencies]
 # Only ESP32-S2/S3 serial flashing needs these; RP2040/RP2350 UF2 flashing
-# works with the base install.  They are intentionally not bundled in the
-# PyInstaller executable.
+# works with the base install.  The PyInstaller build bundles them so the
+# packaged executable supports ESP flashing as well.
 flash = ["esptool>=4.8", "pyserial>=3.5"]
 
 [project.gui-scripts]

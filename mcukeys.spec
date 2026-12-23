@@ -1,17 +1,34 @@
 # -*- mode: python ; coding: utf-8 -*-
 
-from PyInstaller.utils.hooks import collect_dynamic_libs
+from PyInstaller.utils.hooks import (
+    collect_data_files,
+    collect_dynamic_libs,
+    collect_submodules,
+)
 
 block_cipher = None
 
+# hidapi ships native DLLs.
 binaries = collect_dynamic_libs("hid")
+
+# ESP flashing support is bundled so the packaged app can flash ESP32-S2/S3
+# keys without a separate Python environment.  esptool loads its stub flasher
+# JSON at runtime and pyserial selects its port backend dynamically, so both
+# need their data files and submodules collected explicitly.
+datas = collect_data_files("esptool")
+hiddenimports = [
+    "hid",
+    *collect_submodules("esptool"),
+    *collect_submodules("esp_pylib"),
+    *collect_submodules("serial"),
+]
 
 a = Analysis(
     ["mcukeys/__main__.py"],
     pathex=[],
     binaries=binaries,
-    datas=[],
-    hiddenimports=["hid"],
+    datas=datas,
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -20,10 +37,6 @@ a = Analysis(
         "setuptools",
         "pip",
         "unittest",
-        # Optional ESP flashing extras are deliberately not bundled; they stay
-        # opt-in via `pip install "mcukeys-desktop[flash]"`.
-        "esptool",
-        "serial",
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
