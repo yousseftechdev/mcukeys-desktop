@@ -13,7 +13,17 @@ from mcukeys.app import MainWindow  # noqa: E402
 from mcukeys.settings import Settings  # noqa: E402
 from mcukeys.ui import theme  # noqa: E402
 
-PAGES = ["device", "passkeys", "pin", "configuration", "security", "logs", "appearance", "about"]
+PAGES = [
+    "device",
+    "passkeys",
+    "pin",
+    "configuration",
+    "security",
+    "firmware",
+    "logs",
+    "appearance",
+    "about",
+]
 
 
 def main() -> int:

@@ -20,6 +20,10 @@ a = Analysis(
         "setuptools",
         "pip",
         "unittest",
+        # Optional ESP flashing extras are deliberately not bundled; they stay
+        # opt-in via `pip install "mcukeys-desktop[flash]"`.
+        "esptool",
+        "serial",
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,

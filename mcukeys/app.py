@@ -20,6 +20,7 @@ from .ui.pages import (
     AppearancePage,
     ConfigurationPage,
     DevicePage,
+    FirmwarePage,
     LogsPage,
     PasskeysPage,
     PinPage,
@@ -33,6 +34,7 @@ NAV_ITEMS = [
     ("pin", "PIN"),
     ("configuration", "Configuration"),
     ("security", "Security"),
+    ("firmware", "Firmware"),
     ("logs", "Logs"),
     ("appearance", "Appearance"),
     ("about", "About"),
@@ -44,6 +46,7 @@ PAGE_CLASSES = {
     "pin": PinPage,
     "configuration": ConfigurationPage,
     "security": SecurityPage,
+    "firmware": FirmwarePage,
     "logs": LogsPage,
     "appearance": AppearancePage,
     "about": AboutPage,
@@ -114,6 +117,7 @@ class MainWindow:
         self._busy_text = ""
         self._connecting = False
         self._reconnect_attempts = 0
+        self._reconnect_note = "Reconnect the key and press Scan."
         self._nav_buttons: dict[str, widgets.NavItem] = {}
         self._sidebar: tk.Frame | None = None
         self._main: tk.Frame | None = None
@@ -637,15 +641,14 @@ class MainWindow:
     def after_reset(self) -> None:
         self.invalidate_all()
         self._reconnect_attempts = 0
+        self._reconnect_note = "Factory reset complete. Reconnect the key and press Scan."
         self.root.after(2000, self._try_reconnect)
 
     def _try_reconnect(self) -> None:
         if self.session.connected:
             return
         if self._reconnect_attempts >= 6:
-            self.set_status(
-                "Factory reset complete. Reconnect the key and press Scan."
-            )
+            self.set_status(self._reconnect_note)
             return
         self._reconnect_attempts += 1
         self.connect(silent=True)

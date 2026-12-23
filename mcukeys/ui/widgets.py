@@ -100,6 +100,13 @@ def paint_icon(
         dot(cx - 1, cy - 5, cx + 1, cy - 3)
         dot(cx + 2, cy - 2, cx + 4, cy)
         dot(cx - 4, cy + 2, cx - 2, cy + 4)
+    elif name == "firmware":
+        rect(cx - 6, cy - 2, cx + 6, cy + 7)
+        line(cx, top, cx, cy + 1)
+        line(cx, cy + 1, cx - 3, cy - 2)
+        line(cx, cy + 1, cx + 3, cy - 2)
+        for x in (cx - 3, cx, cx + 3):
+            line(x, cy + 10, x, bottom - 1)
     elif name == "logs":
         for y in (cy - 5, cy, cy + 5):
             line(cx - 7, y, cx + 7, y)
@@ -674,6 +681,73 @@ class Pill(_SurfaceCanvas):
             )
         else:
             self.coords(self._label_item, width / 2, height / 2)
+
+
+class ProgressBar(_SurfaceCanvas):
+    """A slim Material 3 linear progress indicator with a determinate value."""
+
+    def __init__(
+        self,
+        parent: tk.Misc,
+        *,
+        value: float = 0.0,
+        height: int = 8,
+        bg: str | None = None,
+    ) -> None:
+        parent_bg = bg or _widget_bg(parent)
+        super().__init__(
+            parent,
+            width=220,
+            height=height,
+            bg=parent_bg,
+            highlightthickness=0,
+            bd=0,
+        )
+        self._init_surface(parent_bg)
+        self._value = max(0.0, min(1.0, float(value)))
+        self._height = height
+        self.bind("<Configure>", lambda _event: self._draw())
+        self._draw()
+
+    def set(self, value: float) -> None:
+        value = max(0.0, min(1.0, float(value)))
+        if abs(value - self._value) < 0.002 and value not in (0.0, 1.0):
+            return
+        self._value = value
+        self._draw()
+
+    @property
+    def value(self) -> float:
+        return self._value
+
+    def _draw(self) -> None:
+        width = self.winfo_width()
+        height = self.winfo_height()
+        if width <= 1:
+            width = 220
+        if height <= 1:
+            height = self._height
+        value = self._value
+        fill = max(0.0, (width - 2) * value)
+        if value > 0:
+            fill = max(float(height), fill)
+        fill = min(float(width), fill)
+        key = (
+            "progress",
+            width,
+            height,
+            round(value, 4),
+            theme.PANEL,
+            theme.ACCENT,
+            self.surface_bg,
+        )
+
+        def paint(surface: raster.Raster) -> None:
+            surface.rounded_rect(0, 0, width, height, height / 2, theme.PANEL)
+            if fill > 0:
+                surface.rounded_rect(0, 0, fill, height, height / 2, theme.ACCENT)
+
+        self._set_surface(width, height, key, paint)
 
 
 def divider(parent: tk.Misc, *, pady: int = 10, bg: str | None = None) -> tk.Frame:

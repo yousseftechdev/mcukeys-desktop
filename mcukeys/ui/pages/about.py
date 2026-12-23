@@ -7,6 +7,7 @@ import sys
 import tkinter as tk
 
 from ... import __app_name__, __version__
+from ...core import firmware
 from .. import theme, widgets
 from .base import Page
 
@@ -65,6 +66,7 @@ class AboutPage(Page):
             "Toggle always-UV, enterprise attestation and credential storage behaviour.",
             "Configure minimum PIN length and PIN complexity policy.",
             "Read the vendor management configuration, including USB capabilities and form factor.",
+            "Update firmware from official pico-fido releases or a local file.",
             "Factory reset the authenticator when a PIN is lost or the key is being retired.",
         ):
             tk.Label(
@@ -104,6 +106,14 @@ class AboutPage(Page):
         env_grid.add("Executable", sys.executable, mono=True)
         env_grid.add("Platform", platform.platform(), mono=True)
         env_grid.add("Elevated", "Yes" if self.app.elevated else "No")
+        esp_ok, _esp_hint = firmware.flash_dependency_status()
+        env_grid.add(
+            "ESP flashing",
+            "Ready (esptool and pyserial installed)"
+            if esp_ok
+            else "Optional esptool/pyserial packages not installed",
+            color=theme.SUCCESS if esp_ok else theme.MUTED,
+        )
 
         footer = widgets.Card(self.container, padding=16)
         footer.pack(fill="x")

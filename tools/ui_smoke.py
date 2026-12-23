@@ -18,6 +18,7 @@ PAGES = [
     "pin",
     "configuration",
     "security",
+    "firmware",
     "logs",
     "appearance",
     "about",
@@ -31,16 +32,16 @@ def main() -> int:
 
     def visit(index: int) -> None:
         if index >= len(PAGES):
+            root.after(400, window.shutdown)
             return
         window.show_page(PAGES[index])
         print(
             f"page={PAGES[index]:<14} connected={window.session.connected} "
             f"pin={window.session.pin_set}"
         )
-        root.after(700, lambda: visit(index + 1))
+        root.after(300, lambda: visit(index + 1))
 
     root.after(900, lambda: visit(0))
-    root.after(900 + 700 * len(PAGES) + 600, window.shutdown)
     root.mainloop()
     print(
         f"ui smoke finished; connected={window.session.connected} "
