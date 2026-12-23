@@ -78,9 +78,18 @@ The script creates `.venv`, installs the `[flash]` extra and PyInstaller, and
 produces `dist\MCUKeys.exe` (windowed, one file). The executable still needs to
 be started as administrator; the app handles the UAC prompt itself.
 
-The packaged executable bundles `esptool`, `pyserial` and esptool's stub-flasher
-data, so both RP2040/RP2350 UF2 flashing and ESP32-S2/S3 serial flashing work
-without a separate Python installation.
+The default build bundles `esptool`, `pyserial` and esptool's stub-flasher data,
+so both RP2040/RP2350 UF2 flashing and ESP32-S2/S3 serial flashing work without
+a separate Python installation. A smaller variant without the ESP flashing
+dependencies can be built with:
+
+```powershell
+.\tools\build.ps1 -NoFlash
+```
+
+That variant still supports RP2040/RP2350 UF2 flashing; the Firmware page
+reports that the optional ESP packages are not installed. Use `-OutputPath` to
+copy the finished executable to a specific file name.
 
 ## Firmware updates
 

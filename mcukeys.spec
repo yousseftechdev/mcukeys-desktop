@@ -1,5 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+import os
+
 from PyInstaller.utils.hooks import (
     collect_data_files,
     collect_dynamic_libs,
@@ -8,20 +10,46 @@ from PyInstaller.utils.hooks import (
 
 block_cipher = None
 
+# Set MCUKEYS_BUNDLE_FLASH=0 to build the smaller variant without the optional
+# ESP32 serial flashing dependencies (RP2040/RP2350 UF2 flashing still works).
+bundle_flash = os.environ.get("MCUKEYS_BUNDLE_FLASH", "1").strip().lower() not in {
+    "0",
+    "false",
+    "no",
+    "off",
+}
+
 # hidapi ships native DLLs.
 binaries = collect_dynamic_libs("hid")
 
-# ESP flashing support is bundled so the packaged app can flash ESP32-S2/S3
-# keys without a separate Python environment.  esptool loads its stub flasher
-# JSON at runtime and pyserial selects its port backend dynamically, so both
-# need their data files and submodules collected explicitly.
-datas = collect_data_files("esptool")
-hiddenimports = [
-    "hid",
-    *collect_submodules("esptool"),
-    *collect_submodules("esp_pylib"),
-    *collect_submodules("serial"),
+common_excludes = [
+    "pytest",
+    "setuptools",
+    "pip",
+    "unittest",
 ]
+
+if bundle_flash:
+    # esptool loads its stub flasher JSON at runtime and pyserial selects its
+    # port backend dynamically, so both need data files and submodules collected
+    # explicitly.
+    datas = collect_data_files("esptool")
+    hiddenimports = [
+        "hid",
+        *collect_submodules("esptool"),
+        *collect_submodules("esp_pylib"),
+        *collect_submodules("serial"),
+    ]
+    excludes = list(common_excludes)
+else:
+    datas = []
+    hiddenimports = ["hid"]
+    excludes = [
+        *common_excludes,
+        "esptool",
+        "esp_pylib",
+        "serial",
+    ]
 
 a = Analysis(
     ["mcukeys/__main__.py"],
@@ -32,12 +60,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[
-        "pytest",
-        "setuptools",
-        "pip",
-        "unittest",
-    ],
+    excludes=excludes,
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,
